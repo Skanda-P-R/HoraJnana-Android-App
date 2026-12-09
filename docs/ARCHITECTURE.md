@@ -10,17 +10,23 @@ The app follows a standard Android Clean Architecture approach with a focus on s
 - `repository/`: The `HoraRepository` handles all data fetching and coordination between the network and the local cache (`CacheManager`).
 - `models/`: Kotlin data classes representing the backend JSON responses.
 - `ui/`:
+    - `theme/`:
+        - `Color.kt`: Curated Observatory Light/Dark color schemes (`green`, `purple`, `yellow`, `blue`, `red`), luminance-aware custom RGB theme derivation, and `LocalCelestialColors` semantic surface/border tokens.
+        - `Type.kt`: Typography scales using bundled `Plus Jakarta Sans` (English), `Noto Sans Kannada` (Kannada), and `JetBrains Mono` (`HoraMonoStyle` with tabular numerals).
+        - `Theme.kt`: `HoraJnanaTheme` applying dynamic scheme, typography, shapes (`HoraShapes`), and edge-to-edge bar contrast.
     - `screens/`:
-        - `HomeScreen`: Central grid navigation.
-        - `PanchangaDetailScreen`: Detailed limbs with date control.
-        - `HoraDetailScreen`: Instant/historical Hora data.
-        - `SolarCelestialScreen`: Human-friendly celestial events.
-        - `MuhurtaScreen`: Interval timing dashboard.
-        - `TransitKundaliScreen`: Real-time chart visualization.
-        - `BirthKundaliScreen`: Janma Kundali generation form.
+        - `ObservatoryAppShell.kt` & `CommonUi.kt`: Adaptive navigation shell (bottom navigation bar on compact widths, persistent left rail sidebar on wide displays) and shared Observatory surfaces/pills/tabs (`ObservatoryTopBar`, `ObservatoryCard`, `SectionHeaderRow`, `DetailRow`, `PillBadge`, `SegmentedTabBar`).
+        - `HomeScreen`: Central Bento grid navigation, Current Hora hero card, Panchanga summary, and root-level interactive `TutorialOverlay`.
+        - `PanchangaDetailScreen`: Detailed limbs with pill date control and two-column responsive grid.
+        - `HoraDetailScreen`: Instant/historical Hora timeline and orbital hero readout.
+        - `SolarCelestialScreen`: Human-friendly celestial events and Sun/Moon Rasi positions.
+        - `MuhurtaScreen`: Interval timing dashboard with highlighted Abhijit Muhurta.
+        - `TransitKundaliScreen`: Real-time chart visualization (`KundaliUiComponents.kt`).
+        - `BirthKundaliScreen`: Janma Kundali generation form and multi-tab chart viewer.
         - `MatchMakingScreen`: Guna Milan compatibility tool.
-        - `LocationsScreen`: Advanced registry with A-Z index and multi-select.
-        - `SettingsScreen`: App configuration.
+        - `LocationsScreen`: Advanced registry with A-Z index, search bar, and multi-select.
+        - `SettingsScreen`: App configuration, preset themes, and collapsible RGB color-wheel theme picker.
+        - `LoginScreen`, `LocationPermissionScreen`, `PrivacyPolicyScreen`, & `LicensesScreen`: Auth onboarding, coarse-location request, privacy policy, and open-source/font attributions.
     - `components/`:
         - `SavedKundaliComponents`: Reusable UI for profile selection, searching, and adding new astrological profiles.
     - `navigation/`: (Integrated in `MainActivity`) Logic for switching between screens.

@@ -32,6 +32,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.work.*
@@ -95,7 +96,8 @@ class MainActivity : ComponentActivity() {
             HoraJnanaTheme(
                 themeName = currentTheme,
                 themeMode = currentThemeMode,
-                customColor = customColor
+                customColor = customColor,
+                lang = langState
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -288,7 +290,30 @@ fun AppNavigation(
         )
     }
 
-    NavHost(navController = navController, startDestination = startDest) {
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val rawRoute = navBackStackEntry?.destination?.route
+    val baseRoute = rawRoute?.substringBefore("?") ?: startDest
+    val canShowShellNav = !sessionToken.isNullOrEmpty() && privacyAccepted &&
+        baseRoute != "login" && baseRoute != "location_required"
+    val activeNavRoute = if (baseRoute == "licenses" || baseRoute == "privacy_policy") "settings" else baseRoute
+
+    var tutorialOverlayState by remember { mutableStateOf<TutorialOverlayState?>(null) }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        ObservatoryAppShell(
+            activeRoute = activeNavRoute,
+            showNav = canShowShellNav,
+            lang = langState,
+            onNavigate = { targetRoute ->
+                navController.navigate(targetRoute) {
+                    popUpTo("home?forceTutorial={forceTutorial}") {
+                        saveState = false
+                    }
+                    launchSingleTop = true
+                }
+            }
+        ) {
+            NavHost(navController = navController, startDestination = startDest) {
         composable("login") {
             val loginViewModel: LoginViewModel = viewModel(factory = factory)
             LoginScreen(
@@ -323,7 +348,8 @@ fun AppNavigation(
                 locationName = locationName,
                 locationMode = locationMode,
                 lang = langState,
-                forceTutorial = forceTutorial
+                forceTutorial = forceTutorial,
+                onTutorialStateChange = { tutorialOverlayState = it }
             )
         }
         composable("panchanga_detail") {
@@ -405,7 +431,9 @@ fun AppNavigation(
                 navController = navController,
                 repo = horaRepository,
                 dataStoreManager = dataStoreManager,
-                lang = langState
+                lang = langState,
+                locationMode = locationMode,
+                locationName = locationName
             )
         }
         composable("settings") {
@@ -440,6 +468,21 @@ fun AppNavigation(
                         popUpTo("location_required") { inclusive = true }
                     }
                 }
+            )
+        }
+        }
+        }
+
+        tutorialOverlayState?.let { tState ->
+            TutorialOverlay(
+                currentStep = tState.currentStep,
+                rects = tState.rects,
+                settingsTileRect = tState.settingsTileRect,
+                lang = tState.lang,
+                topPadding = 0.dp,
+                onNext = tState.onNext,
+                onBack = tState.onBack,
+                onSkip = tState.onSkip
             )
         }
     }

@@ -1,4 +1,4 @@
-# Android Companion App Specification (v0.6.2)
+# Android Companion App Specification (v26.2.28)
 
 ## Objective
 
@@ -7,12 +7,14 @@ Build a native Android application (Kotlin + Jetpack Compose) that consumes the 
 ## Stack
 
 -   Kotlin
--   Jetpack Compose (Material 3)
+-   Jetpack Compose (Material 3 — Celestial Observatory UI)
+-   Bundled Typography (`Plus Jakarta Sans`, `Noto Sans Kannada`, `JetBrains Mono` via `SIL OFL 1.1`)
 -   Jetpack Glance (Home Screen Widgets)
 -   Retrofit + OkHttp (REST Networking)
 -   Coil (SVG Image Loading)
 -   WorkManager (Background Updates)
 -   DataStore Preferences (Persistence)
+-   Coarse Location (`ACCESS_COARSE_LOCATION`) via Google Play Services Location
 
 ## Backend API Support
 
@@ -31,11 +33,13 @@ The app consumes the following endpoints:
 - `POST /api/v1/locations`: Custom location addition.
 - `DELETE /api/v1/locations/{name}`: Custom location removal.
 
-## Core Screens
+## Core Screens & Navigation
 
-1.  **Home**: Modern grid navigation providing a Hora countdown and Panchanga summary.
-2.  **Panchanga Detail**: Full view of all limbs and calendar details with date navigation.
-3.  **Hora Detail**: Current hora info with precise date/time selector support.
+The app adapts across form factors via an Observatory navigation shell: a floating bottom navigation bar on compact screens (`< 840dp`) and a persistent left sidebar rail on expanded tablet/desktop widths (`>= 840dp`).
+
+1.  **Home**: Current Hora hero card with orbital rings, Panchanga summary tiles, and Bento grid navigation, plus a full-screen spotlight onboarding tutorial.
+2.  **Panchanga Detail**: Full view of all limbs and calendar details with pill date navigation.
+3.  **Hora Detail**: Current hora info and full 24-hora timeline with date/time selector support.
 4.  **Solar & Celestial**: Human-readable solar events and Sun/Moon rasi positions.
 5.  **Muhurta**: Timings for auspicious and inauspicious intervals.
 6.  **Transit Kundali**: Multi-tab interface (**Info, Kundali, Dasha, Karakas**) with SVG visualization. 
@@ -48,8 +52,8 @@ The app consumes the following endpoints:
 8.  **Match Making**: Marriage compatibility tool using Guna Milan and Koota analysis.
     - **Dual Selection**: Choose Groom and Bride using the same centralized Profile Manager.
     - **Responsive Display**: Selection controls minimize to a compact top bar after results are loaded, maximizing space for compatibility details.
-9.  **Locations**: Searchable registry with A-Z scrolling and multi-select deletion.
-10. **Settings**: Application configuration (Language, API URL, Dasha depth, Session, and Kundali Save Path).
+9.  **Locations**: Searchable registry with A-Z scrolling, coarse-location active toggle, and multi-select deletion.
+10. **Settings**: Application configuration (Theme presets + collapsible custom RGB color-wheel picker, Light/Dark mode, Language, Ayanamsa, API URL, Dasha depth, Session, Kundali Save Path, Privacy Policy, and Licenses).
 
 ## Widgets
 ...

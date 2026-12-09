@@ -1,28 +1,28 @@
 package com.hora.jnana.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.hora.jnana.utils.TranslationUtils
 import com.hora.jnana.repository.HoraRepository
+import com.hora.jnana.ui.theme.LocalCelestialColors
+import com.hora.jnana.utils.TranslationUtils
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PanchangaDetailScreen(
     navController: NavController,
@@ -34,8 +34,9 @@ fun PanchangaDetailScreen(
     val scope = rememberCoroutineScope()
     var selectedDate by remember { mutableStateOf(Calendar.getInstance()) }
     var state by remember { mutableStateOf(PanchangaState(isLoading = true)) }
-    val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-    val displaySdf = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+    val sdf = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
+    val displaySdf = remember { SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault()) }
+    val isTwoCol = LocalConfiguration.current.screenWidthDp >= 600
 
     fun fetchData() {
         scope.launch {
@@ -59,23 +60,31 @@ fun PanchangaDetailScreen(
         fetchData()
     }
 
+    val isToday = remember(selectedDate) {
+        val today = Calendar.getInstance()
+        sdf.format(selectedDate.time) == sdf.format(today.time)
+    }
+
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = { Text(TranslationUtils.translate("Panchanga", lang)) },
-                navigationIcon = {
-                    IconButton(onClick = { 
-                        if (navController.currentDestination?.route == "panchanga_detail") {
-                            navController.navigateUp()
-                        }
-                    }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            ObservatoryTopBar(
+                title = TranslationUtils.translate("Panchanga", lang),
+                showBack = true,
+                onBack = {
+                    if (navController.currentDestination?.route == "panchanga_detail") {
+                        navController.navigateUp()
                     }
                 }
             )
-        }
+        },
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        Box(modifier = Modifier.padding(padding).fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize()
+        ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 DateSelector(
                     dateStr = displaySdf.format(selectedDate.time),
@@ -90,7 +99,9 @@ fun PanchangaDetailScreen(
                         selectedDate = cal
                     },
                     onDateSelected = { selectedDate = it },
-                    lang = lang
+                    lang = lang,
+                    isToday = isToday,
+                    onTodayClick = { selectedDate = Calendar.getInstance() }
                 )
 
                 if (state.isLoading) {
@@ -98,29 +109,58 @@ fun PanchangaDetailScreen(
                         CircularProgressIndicator()
                     }
                 } else {
+                    val limbsCard: @Composable () -> Unit = {
+                        PanchangaSection(
+                            title = TranslationUtils.translate("Limbs", lang),
+                            icon = Icons.Default.AutoAwesome,
+                            badgeText = "5 ${TranslationUtils.translate("Limbs", lang)}",
+                            items = listOf(
+                                LimbData(TranslationUtils.translate("Tithi", lang), state.tithi, state.tithiEnds),
+                                LimbData(TranslationUtils.translate("Nakshatra", lang), state.nakshatra, state.nakshatraEnds),
+                                LimbData(TranslationUtils.translate("Yoga", lang), state.yoga, state.yogaEnds, state.yogaList),
+                                LimbData(TranslationUtils.translate("Karana", lang), state.karana, state.karanaEnds, state.karanaList),
+                                LimbData(TranslationUtils.translate("Vara", lang), state.vara, state.varaEnds)
+                            ),
+                            lang = lang
+                        )
+                    }
+
+                    val calendarCard: @Composable () -> Unit = {
+                        PanchangaSection(
+                            title = TranslationUtils.translate("Calendar", lang),
+                            icon = Icons.Default.CalendarMonth,
+                            badgeText = null,
+                            items = listOf(
+                                LimbData(TranslationUtils.translate("Samvatsara", lang), state.samvatsara, state.samvatsaraEnds),
+                                LimbData(TranslationUtils.translate("Ayana", lang), state.ayana, state.ayanaEnds),
+                                LimbData(TranslationUtils.translate("Rutu", lang), state.rutu, state.rutuEnds),
+                                LimbData(TranslationUtils.translate("Masa", lang), state.masa, state.masaEnds),
+                                LimbData(TranslationUtils.translate("Paksha", lang), state.paksha, state.pakshaEnds)
+                            ),
+                            lang = lang
+                        )
+                    }
+
                     Column(
                         modifier = Modifier
-                            .padding(16.dp)
-                            .verticalScroll(rememberScrollState())
                             .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        PanchangaSection(TranslationUtils.translate("Limbs", lang), listOf(
-                            LimbData(TranslationUtils.translate("Tithi", lang), state.tithi, state.tithiEnds),
-                            LimbData(TranslationUtils.translate("Nakshatra", lang), state.nakshatra, state.nakshatraEnds),
-                            LimbData(TranslationUtils.translate("Yoga", lang), state.yoga, state.yogaEnds, state.yogaList),
-                            LimbData(TranslationUtils.translate("Karana", lang), state.karana, state.karanaEnds, state.karanaList),
-                            LimbData(TranslationUtils.translate("Vara", lang), state.vara, state.varaEnds)
-                        ), lang)
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        PanchangaSection(TranslationUtils.translate("Calendar", lang), listOf(
-                            LimbData(TranslationUtils.translate("Samvatsara", lang), state.samvatsara, state.samvatsaraEnds),
-                            LimbData(TranslationUtils.translate("Ayana", lang), state.ayana, state.ayanaEnds),
-                            LimbData(TranslationUtils.translate("Rutu", lang), state.rutu, state.rutuEnds),
-                            LimbData(TranslationUtils.translate("Masa", lang), state.masa, state.masaEnds),
-                            LimbData(TranslationUtils.translate("Paksha", lang), state.paksha, state.pakshaEnds)
-                        ), lang)
+                        if (isTwoCol) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Box(modifier = Modifier.weight(1f)) { limbsCard() }
+                                Box(modifier = Modifier.weight(1f)) { calendarCard() }
+                            }
+                        } else {
+                            limbsCard()
+                            calendarCard()
+                        }
                     }
                 }
             }
@@ -144,60 +184,65 @@ data class LimbData(
 )
 
 @Composable
-fun PanchangaSection(title: String, items: List<LimbData>, lang: String) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(8.dp))
-            items.forEach { item ->
+fun PanchangaSection(
+    title: String,
+    items: List<LimbData>,
+    lang: String,
+    icon: ImageVector? = null,
+    badgeText: String? = null
+) {
+    val celestial = LocalCelestialColors.current
+    ObservatoryCard {
+        SectionHeaderRow(title = title, icon = icon, badgeText = badgeText)
+        items.forEachIndexed { idx, item ->
+            val isLast = idx == items.lastIndex
+            if (item.subItems.isNotEmpty()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 9.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Top
                 ) {
                     Text(
                         text = item.label,
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp)
                     )
-                    if (item.subItems.isNotEmpty()) {
-                        Column(horizontalAlignment = Alignment.End) {
-                            item.subItems.forEachIndexed { index, sub ->
-                                if (index > 0) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                }
-                                Text(sub.name, style = MaterialTheme.typography.bodyLarge)
-                                if (sub.endsAt.isNotEmpty()) {
-                                    Text(
-                                        text = "${TranslationUtils.translate("Ends", lang)}: ${sub.endsAt}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.secondary
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(item.value, style = MaterialTheme.typography.bodyLarge)
-                            if (item.ends.isNotEmpty()) {
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        item.subItems.forEach { sub ->
+                            Column(
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
                                 Text(
-                                    text = "${TranslationUtils.translate("Ends", lang)}: ${item.ends}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.secondary
+                                    text = sub.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.End
                                 )
+                                if (sub.endsAt.isNotEmpty()) {
+                                    EndsPillBadge("${TranslationUtils.translate("Ends", lang)}: ${sub.endsAt}")
+                                }
                             }
                         }
                     }
                 }
-                if (items.last() != item) {
-                    HorizontalDivider(
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    )
+                if (!isLast) {
+                    HorizontalDivider(thickness = 1.dp, color = celestial.border)
                 }
+            } else {
+                DetailRow(
+                    label = item.label,
+                    value = item.value,
+                    endsText = if (item.ends.isNotEmpty()) "${TranslationUtils.translate("Ends", lang)}: ${item.ends}" else null,
+                    showDivider = !isLast
+                )
             }
         }
     }

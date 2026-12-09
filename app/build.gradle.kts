@@ -1,3 +1,5 @@
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Properties
 
 plugins {
@@ -19,8 +21,13 @@ android {
         applicationId = "com.hora.jnana"
         minSdk = 24
         targetSdk = 36
-        versionCode = 27
-        versionName = "1.2.1"
+
+        val appVersionCode = 28
+        val minorVersion = 2
+        val currentYear = LocalDate.now().format(DateTimeFormatter.ofPattern("yy"))
+
+        versionCode = appVersionCode
+        versionName = "$currentYear.$minorVersion.$appVersionCode"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BASE_URL", "\"https://ndaskka.pythonanywhere.com/\"")

@@ -1,24 +1,40 @@
 package com.hora.jnana.ui.screens
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.NightsStay
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.hora.jnana.utils.TranslationUtils
 import com.hora.jnana.repository.HoraRepository
-import com.hora.jnana.utils.NetworkUtils
+import com.hora.jnana.ui.theme.HoraMonoStyle
+import com.hora.jnana.ui.theme.LocalCelestialColors
 import com.hora.jnana.utils.DateUtils
+import com.hora.jnana.utils.NetworkUtils
+import com.hora.jnana.utils.TranslationUtils
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -37,13 +53,14 @@ fun HoraDetailScreen(
     val context = LocalContext.current
     var selectedDate by remember { mutableStateOf(Calendar.getInstance()) }
     var selectedTime by remember { mutableStateOf(Calendar.getInstance()) }
-    
+
     var state by remember { mutableStateOf(PanchangaState(isLoading = true)) }
     var remainingDisplay by remember { mutableStateOf(state.remaining) }
-    
-    val sdfDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-    val sdfTime = SimpleDateFormat("HH:mm", Locale.getDefault())
-    val displayDate = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+
+    val sdfDate = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
+    val sdfTime = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    val displayDate = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
+    val isTwoCol = LocalConfiguration.current.screenWidthDp >= 600
 
     fun fetchData(force: Boolean = false, silent: Boolean = false) {
         scope.launch {
@@ -77,8 +94,8 @@ fun HoraDetailScreen(
     LaunchedEffect(state.horaEndsAt) {
         while (true) {
             val today = Calendar.getInstance()
-            val isCurrentTime = sdfDate.format(selectedDate.time) == sdfDate.format(today.time) && 
-                               Math.abs(selectedTime.timeInMillis - today.timeInMillis) < 600000 
+            val isCurrentTime = sdfDate.format(selectedDate.time) == sdfDate.format(today.time) &&
+                Math.abs(selectedTime.timeInMillis - today.timeInMillis) < 600000
 
             if (isCurrentTime) {
                 fetchData(force = false, silent = true)
@@ -107,7 +124,9 @@ fun HoraDetailScreen(
                 }) { Text("OK") }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text(TranslationUtils.translate("Cancel", lang))
+                }
             }
         ) {
             DatePicker(state = datePickerState)
@@ -127,85 +146,105 @@ fun HoraDetailScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = { Text(TranslationUtils.translate("Hora", lang)) },
-                navigationIcon = {
-                    IconButton(onClick = { 
-                        if (navController.currentDestination?.route == "hora_detail") {
-                            navController.navigateUp()
-                        }
-                    }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            ObservatoryTopBar(
+                title = TranslationUtils.translate("Hora", lang),
+                showBack = true,
+                onBack = {
+                    if (navController.currentDestination?.route == "hora_detail") {
+                        navController.navigateUp()
                     }
                 }
             )
-        }
+        },
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        Box(modifier = Modifier.padding(padding).fillMaxSize()) {
-            val scrollState = rememberScrollState()
+        Box(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize()
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp)
-                    .verticalScroll(scrollState),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    Card(modifier = Modifier.weight(1f).padding(4.dp).clickable { showDatePicker = true }) {
-                        Column(modifier = Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Default.CalendarToday, contentDescription = null)
-                            Text(displayDate.format(selectedDate.time), style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                    Card(modifier = Modifier.weight(1f).padding(4.dp).clickable { showTimePicker = true }) {
-                        Column(modifier = Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Default.Schedule, contentDescription = null)
-                            Text(sdfTime.format(selectedTime.time), style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
+                // Date & Time Selector Pills
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    SelectorPillCard(
+                        icon = Icons.Default.CalendarToday,
+                        label = TranslationUtils.translate("Date", lang),
+                        value = displayDate.format(selectedDate.time),
+                        monoValue = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = { showDatePicker = true }
+                    )
+                    SelectorPillCard(
+                        icon = Icons.Default.Schedule,
+                        label = TranslationUtils.translate("Time", lang),
+                        value = sdfTime.format(selectedTime.time),
+                        monoValue = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = { showTimePicker = true }
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
-
                 if (state.isLoading) {
-                    CircularProgressIndicator()
-                } else {
-                    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                        Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(TranslationUtils.translate("Current Hora", lang), style = MaterialTheme.typography.titleMedium)
-                            Text(state.horaSymbol + " " + state.hora, style = MaterialTheme.typography.displayLarge)
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                                DetailItem(TranslationUtils.translate("Ends", lang), state.horaEnds)
-                                DetailItem(TranslationUtils.translate("Remaining", lang), remainingDisplay)
-                            }
-                            if (remainingDisplay == "0 min" && !NetworkUtils.isOnline(context)) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = TranslationUtils.translate("Updated", lang) + ": " + state.lastUpdated,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.secondary
-                                )
-                            }
-                        }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 48.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
                     }
-                    
-                    Spacer(modifier = Modifier.height(16.dp))
-                    
-                    HoraListSection(
-                        title = TranslationUtils.translate("Day Hora", lang),
-                        list = state.dayHoraList,
-                        currentHora = state.hora
+                } else {
+                    HoraDetailHeroCard(
+                        horaSymbol = state.horaSymbol,
+                        horaName = state.hora,
+                        horaEnds = state.horaEnds,
+                        remainingDisplay = remainingDisplay,
+                        lastUpdated = state.lastUpdated,
+                        isOfflineAtZero = remainingDisplay == "0 min" && !NetworkUtils.isOnline(context),
+                        lang = lang
                     )
-                    
-                    Spacer(modifier = Modifier.height(16.dp))
-                    
-                    HoraListSection(
-                        title = TranslationUtils.translate("Night Hora", lang),
-                        list = state.nightHoraList,
-                        currentHora = state.hora
-                    )
+
+                    val daySection: @Composable () -> Unit = {
+                        HoraListSection(
+                            title = TranslationUtils.translate("Day Hora", lang),
+                            icon = Icons.Default.WbSunny,
+                            list = state.dayHoraList,
+                            currentHora = state.hora
+                        )
+                    }
+                    val nightSection: @Composable () -> Unit = {
+                        HoraListSection(
+                            title = TranslationUtils.translate("Night Hora", lang),
+                            icon = Icons.Default.NightsStay,
+                            list = state.nightHoraList,
+                            currentHora = state.hora
+                        )
+                    }
+
+                    if (isTwoCol) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Box(modifier = Modifier.weight(1f)) { daySection() }
+                            Box(modifier = Modifier.weight(1f)) { nightSection() }
+                        }
+                    } else {
+                        daySection()
+                        nightSection()
+                    }
                 }
             }
 
@@ -221,29 +260,164 @@ fun HoraDetailScreen(
 }
 
 @Composable
+private fun HoraDetailHeroCard(
+    horaSymbol: String,
+    horaName: String,
+    horaEnds: String,
+    remainingDisplay: String,
+    lastUpdated: String,
+    isOfflineAtZero: Boolean,
+    lang: String
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val surface = MaterialTheme.colorScheme.surface
+    val celestial = LocalCelestialColors.current
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp)),
+        shape = RoundedCornerShape(26.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, primary.copy(alpha = 0.26f))
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            primary.copy(alpha = 0.20f),
+                            primary.copy(alpha = 0.06f),
+                            surface
+                        )
+                    )
+                )
+        ) {
+            Canvas(
+                modifier = Modifier.matchParentSize()
+            ) {
+                val r = 90.dp.toPx()
+                val c = Offset(size.width - 60.dp.toPx(), 60.dp.toPx())
+                drawCircle(
+                    color = primary.copy(alpha = 0.18f),
+                    radius = r * 0.88f,
+                    center = c,
+                    style = Stroke(
+                        width = 1.2.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 14f), 0f)
+                    )
+                )
+                drawCircle(
+                    color = primary.copy(alpha = 0.18f),
+                    radius = r * 0.60f,
+                    center = c,
+                    style = Stroke(width = 1.2.dp.toPx())
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 18.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = TranslationUtils.translate("Current Hora", lang).uppercase(),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = primary
+                    )
+                    PillBadge(
+                        text = "${TranslationUtils.translate("Ends", lang)}: $horaEnds",
+                        mono = true
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "$horaSymbol $horaName".trim(),
+                        style = MaterialTheme.typography.displayLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, celestial.border),
+                        shadowElevation = 1.dp
+                    ) {
+                        Text(
+                            text = "${TranslationUtils.translate("Remaining", lang)}: $remainingDisplay",
+                            style = MaterialTheme.typography.bodyMedium.merge(HoraMonoStyle),
+                            fontWeight = FontWeight.Bold,
+                            color = primary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+
+                if (isOfflineAtZero) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "${TranslationUtils.translate("Updated", lang)}: $lastUpdated",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun HoraListSection(
     title: String,
     list: List<com.hora.jnana.models.HoraListItem>,
-    currentHora: String
+    currentHora: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    ObservatoryCard {
+        SectionHeaderRow(
+            title = title,
+            icon = icon,
+            badgeText = list.size.toString()
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        if (list.isEmpty()) {
             Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                text = "No hora items available",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp)
             )
-            Spacer(modifier = Modifier.height(8.dp))
+        } else {
             val now = System.currentTimeMillis()
-            list.forEach { item ->
-                val start = DateUtils.parseToMillis(item.startsAt)
-                val end = DateUtils.parseToMillis(item.endsAt)
-                val isCurrent = if (start > 0 && end > 0) {
-                    now in start until end
-                } else {
-                    item.planet == currentHora
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                list.forEach { item ->
+                    val start = DateUtils.parseToMillis(item.startsAt)
+                    val end = DateUtils.parseToMillis(item.endsAt)
+                    val isCurrent = if (start > 0 && end > 0) {
+                        now in start until end
+                    } else {
+                        item.planet == currentHora
+                    }
+                    HoraRow(item, isCurrent)
                 }
-                HoraRow(item, isCurrent)
             }
         }
     }
@@ -251,37 +425,48 @@ fun HoraListSection(
 
 @Composable
 fun HoraRow(item: com.hora.jnana.models.HoraListItem, isCurrent: Boolean) {
-    val bgColor = if (isCurrent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
-    val textColor = if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    val celestial = LocalCelestialColors.current
+    val inactiveBg = lerp(
+        MaterialTheme.colorScheme.surface,
+        MaterialTheme.colorScheme.onSurface,
+        0.025f
+    )
+    val activeBg = lerp(
+        MaterialTheme.colorScheme.primaryContainer,
+        MaterialTheme.colorScheme.primary,
+        0.10f
+    )
+    val bgColor = if (isCurrent) activeBg else inactiveBg
+    val textColor = if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+    val timeColor = if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
 
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-        shape = MaterialTheme.shapes.small,
-        color = bgColor
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = bgColor,
+        border = if (isCurrent) {
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            BorderStroke(1.dp, celestial.border)
+        }
     ) {
         Row(
-            modifier = Modifier.padding(8.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "${item.symbol} ${item.planet}",
-                style = MaterialTheme.typography.bodyLarge,
+                text = "${item.symbol} ${item.planet}".trim(),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,
                 color = textColor
             )
             Text(
                 text = "${item.starts ?: ""} - ${item.ends}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = textColor
+                style = MaterialTheme.typography.bodySmall.merge(HoraMonoStyle),
+                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,
+                color = timeColor
             )
         }
-    }
-}
-
-@Composable
-fun DetailItem(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.labelSmall)
-        Text(value, style = MaterialTheme.typography.bodyLarge)
     }
 }
