@@ -27,11 +27,9 @@ fun LocationPermissionScreen(
     val scope = rememberCoroutineScope()
     
     val launcher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        ) {
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
             scope.launch {
                 dataStoreManager.savePrivacyAccepted(true)
                 onPermissionGranted()
@@ -80,10 +78,7 @@ fun LocationPermissionScreen(
             
             Button(
                 onClick = {
-                    launcher.launch(arrayOf(
-                        Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION
-                    ))
+                    launcher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {

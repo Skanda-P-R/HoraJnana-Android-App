@@ -7,7 +7,7 @@ HoraJnana ("we", "us", or "our") values your privacy. This Privacy Policy explai
 ## 1. Information Collection and Use
 
 ### Location Data
-HoraJnana requires access to your device's location (Fine and Coarse location) to provide accurate astrological (Panchanga) and Hora calculations based on your current coordinates.
+HoraJnana requires access to your device's coarse location to provide accurate astrological (Panchanga) and Hora calculations based on your approximate coordinates.
 
 **Crucially:**
 - **Local Processing:** Your current GPS coordinates are used exclusively within the application to determine the local Sunrise, Sunset, and other celestial events.
