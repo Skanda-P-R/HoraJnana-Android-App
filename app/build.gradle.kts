@@ -17,10 +17,10 @@ android {
 
     defaultConfig {
         applicationId = "com.hora.jnana"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 36
-        versionCode = 25
-        versionName = "1.1.0"
+        versionCode = 26
+        versionName = "1.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BASE_URL", "\"https://ndaskka.pythonanywhere.com/\"")
@@ -93,6 +93,9 @@ dependencies {
     
     // Location
     implementation("com.google.android.gms:play-services-location:21.1.0")
+
+    // In-App Updates
+    implementation("com.google.android.play:app-update-ktx:2.1.0")
 
     // Jetpack Glance (widgets)
     implementation("androidx.glance:glance:1.1.1")

@@ -8,8 +8,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,7 +23,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -39,17 +44,23 @@ import com.hora.jnana.repository.HoraRepository
 import com.hora.jnana.security.DeviceUuidProvider
 import com.hora.jnana.ui.login.LoginViewModel
 import com.hora.jnana.ui.screens.*
-import com.hora.jnana.workers.HoraUpdateWorker
 import com.hora.jnana.ui.theme.HoraJnanaTheme
+import com.hora.jnana.update.InAppUpdateManager
+import com.hora.jnana.workers.HoraUpdateWorker
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 class MainActivity : ComponentActivity() {
+    private lateinit var inAppUpdateManager: InAppUpdateManager
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         scheduleBackgroundUpdates()
+
+        inAppUpdateManager = InAppUpdateManager(this)
+        inAppUpdateManager.checkForUpdates()
         
         // Trigger an immediate widget update when app starts to ensure fresh data
         val dataStoreManager = DataStoreManager(this)
@@ -61,6 +72,15 @@ class MainActivity : ComponentActivity() {
             val currentTheme by dataStoreManager.themeFlow.collectAsState(initial = "green")
             val currentThemeMode by dataStoreManager.themeModeFlow.collectAsState(initial = "light")
             val customThemeColorHex by dataStoreManager.customThemeColorFlow.collectAsState(initial = null)
+            val langState by dataStoreManager.langFlow.collectAsState(initial = "en")
+
+            var isUpdateDownloaded by remember { mutableStateOf(false) }
+
+            LaunchedEffect(Unit) {
+                inAppUpdateManager.onFlexibleUpdateDownloadedListener = {
+                    isUpdateDownloaded = true
+                }
+            }
 
             val customColor = remember(customThemeColorHex) {
                 customThemeColorHex?.let {
@@ -77,10 +97,49 @@ class MainActivity : ComponentActivity() {
                 themeMode = currentThemeMode,
                 customColor = customColor
             ) {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    AppNavigation(this)
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        AppNavigation(this@MainActivity, inAppUpdateManager)
+                    }
+
+                    if (isUpdateDownloaded) {
+                        Snackbar(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(16.dp),
+                            action = {
+                                TextButton(onClick = { inAppUpdateManager.completeUpdate() }) {
+                                    Text(
+                                        text = if (langState == "kn") "ಮರುಪ್ರಾರಂಭಿಸಿ" else "RESTART",
+                                        color = MaterialTheme.colorScheme.inversePrimary
+                                    )
+                                }
+                            }
+                        ) {
+                            Text(
+                                if (langState == "kn") 
+                                    "ಅಪ್‌ಡೇಟ್ ಡೌನ್‌ಲೋಡ್ ಆಗಿದೆ. ಅನ್ವಯಿಸಲು ಮರುಪ್ರಾರಂಭಿಸಿ." 
+                                else 
+                                    "An update has been downloaded. Restart to apply."
+                            )
+                        }
+                    }
                 }
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::inAppUpdateManager.isInitialized) {
+            inAppUpdateManager.resumeUpdateIfInProgress()
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (::inAppUpdateManager.isInitialized) {
+            inAppUpdateManager.onDestroy()
         }
     }
 
@@ -96,7 +155,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun AppNavigation(activity: MainActivity) {
+fun AppNavigation(
+    activity: MainActivity,
+    inAppUpdateManager: InAppUpdateManager
+) {
     val navController = rememberNavController()
     val dataStoreManager = remember { DataStoreManager(activity) }
     val authRepository = remember { AuthRepository(activity) }
@@ -157,11 +219,9 @@ fun AppNavigation(activity: MainActivity) {
     var showPrivacyDialog by remember { mutableStateOf(false) }
 
     val launcher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        ) {
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
             activity.lifecycleScope.launch {
                 dataStoreManager.savePrivacyAccepted(true)
             }
@@ -178,13 +238,12 @@ fun AppNavigation(activity: MainActivity) {
 
     LaunchedEffect(locationMode, sessionToken, privacyAccepted) {
         if (locationMode == "gps" && !sessionToken.isNullOrEmpty() && privacyAccepted) {
-            val hasFine = ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             val hasCoarse = ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
             
-            if (hasFine || hasCoarse) {
+            if (hasCoarse) {
                 activity.fetchLocation(dataStoreManager)
             } else {
-                launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                launcher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
             }
         }
     }
@@ -213,7 +272,7 @@ fun AppNavigation(activity: MainActivity) {
             confirmButton = {
                 TextButton(onClick = {
                     showPrivacyDialog = false
-                    launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                    launcher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
                 }) {
                     Text(if (langState == "kn") "ಒಪ್ಪಿಕೊಳ್ಳಿ" else "Accept")
                 }
@@ -361,7 +420,8 @@ fun AppNavigation(activity: MainActivity) {
                 birthViewModel = birthViewModel,
                 location = locationState,
                 locationName = locationName,
-                locationMode = locationMode
+                locationMode = locationMode,
+                inAppUpdateManager = inAppUpdateManager
             )
         }
         composable("licenses") {

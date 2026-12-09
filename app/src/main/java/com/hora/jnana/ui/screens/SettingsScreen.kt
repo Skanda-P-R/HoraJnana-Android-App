@@ -36,8 +36,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import com.hora.jnana.BuildConfig
 import com.hora.jnana.DataStoreManager
 import com.hora.jnana.data.AuthRepository
+import com.hora.jnana.update.InAppUpdateManager
 import kotlinx.coroutines.launch
 import androidx.documentfile.provider.DocumentFile
 
@@ -52,13 +54,15 @@ fun SettingsScreen(
     birthViewModel: BirthViewModel,
     location: Pair<Double, Double>?,
     locationName: String?,
-    locationMode: String
+    locationMode: String,
+    inAppUpdateManager: InAppUpdateManager? = null
 ) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var isLoggingOut by remember { mutableStateOf(false) }
     var isBackingUp by remember { mutableStateOf(false) }
     var isRestoring by remember { mutableStateOf(false) }
+    var isCheckingUpdate by remember { mutableStateOf(false) }
     var successMessage by remember { mutableStateOf<String?>(null) }
     var showResetDialog by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
@@ -425,7 +429,7 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(24.dp))
                 
                 Text(if (currentLang == "kn") "ನಮ್ಮ ಬಗ್ಗೆ" else "About", style = MaterialTheme.typography.titleMedium)
-                Text("HoraJnana v1.0.2", style = MaterialTheme.typography.bodyMedium)
+                Text("HoraJnana v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium)
                 
                 Spacer(modifier = Modifier.height(8.dp))
                 
@@ -444,6 +448,41 @@ fun SettingsScreen(
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(if (currentLang == "kn") "ಗೌಪ್ಯತೆ" else "Privacy")
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                OutlinedButton(
+                    onClick = {
+                        if (inAppUpdateManager != null) {
+                            isCheckingUpdate = true
+                            inAppUpdateManager.onUpdateResultListener = { isAvailable, msg ->
+                                isCheckingUpdate = false
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        msg ?: if (isAvailable) {
+                                            if (currentLang == "kn") "ಅಪ್‌ಡೇಟ್ ಪ್ರಾರಂಭಿಸಲಾಗುತ್ತಿದೆ..." else "Starting update..."
+                                        } else {
+                                            if (currentLang == "kn") "ನಿಮ್ಮ ಬಳಿ ಇತ್ತೀಚಿನ ಆವೃತ್ತಿಯಿದೆ" else "You are using the latest version"
+                                        }
+                                    )
+                                }
+                            }
+                            inAppUpdateManager.checkForUpdates(isManualCheck = true)
+                        }
+                    },
+                    enabled = !isCheckingUpdate && inAppUpdateManager != null,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (isCheckingUpdate) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(if (currentLang == "kn") "ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ..." else "Checking...")
+                    } else {
+                        Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(if (currentLang == "kn") "ಅಪ್‌ಡೇಟ್ ಪರಿಶೀಲಿಸಿ" else "Check for Updates")
                     }
                 }
 
