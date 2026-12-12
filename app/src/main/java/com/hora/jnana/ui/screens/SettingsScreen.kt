@@ -50,7 +50,6 @@ private data class PresetPaletteSwatch(
 )
 
 private val PRESET_PALETTES = listOf(
-    PresetPaletteSwatch("green", Color(0xFF2E7D32)),
     PresetPaletteSwatch("purple", Color(0xFF6650A4)),
     PresetPaletteSwatch("yellow", Color(0xFFD97706)),
     PresetPaletteSwatch("blue", Color(0xFF1E88E5)),
@@ -292,7 +291,7 @@ fun SettingsScreen(
                                     }
                                 }
                                 Text(
-                                    text = TranslationUtils.translate("Reset to Default Colour", currentLang),
+                                    text = TranslationUtils.translate("Default", currentLang),
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary

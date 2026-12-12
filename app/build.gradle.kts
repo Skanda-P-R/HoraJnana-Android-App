@@ -22,7 +22,7 @@ android {
         minSdk = 24
         targetSdk = 36
 
-        val appVersionCode = 32
+        val appVersionCode = 34
         val minorVersion = 3
         val currentYear = LocalDate.now().format(DateTimeFormatter.ofPattern("yy"))
 

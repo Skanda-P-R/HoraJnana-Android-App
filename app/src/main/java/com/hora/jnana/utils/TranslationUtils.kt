@@ -173,6 +173,8 @@ object TranslationUtils {
         "Dark" to "ಡಾರ್ಕ್",
         "System" to "ಸಿಸ್ಟಂ",
         "App Colour Palette" to "ಅಪ್ಲಿಕೇಶನ್ ಬಣ್ಣ",
+        "Default" to "ಡೀಫಾಲ್ಟ್",
+        "Change Location" to "ಸ್ಥಳವನ್ನು ಬದಲಾಯಿಸಿ",
         "Reset to Default Colour" to "ಡೀಫಾಲ್ಟ್ ಬಣ್ಣಕ್ಕೆ ಮರುಹೊಂದಿಸಿ",
         "Select Custom Colour" to "ಕಸ್ಟಮ್ ಬಣ್ಣ ಆಯ್ಕೆಮಾಡಿ",
         "Kundali Chart Style" to "ಕುಂಡಲಿ ಚಾರ್ಟ್ ಶೈಲಿ",
